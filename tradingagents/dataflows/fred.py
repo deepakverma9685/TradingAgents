@@ -69,6 +69,28 @@ MACRO_SERIES = {
     "consumer_sentiment": "UMCSENT",
     "housing_starts": "HOUST",
     "retail_sales": "RSAFS",
+    # India-specific macro indicators (FRED series for Indian economy)
+    "rbi_repo_rate": "INREPO",
+    "india_repo_rate": "INREPO",
+    "india_cpi": "INDCPIALLMINMEI",
+    "india_inflation": "INDCPIALLMINMEI",
+    "india_iip": "INDPROINDM156N",
+    "india_industrial_production": "INDPROINDM156N",
+    "india_gdp": "NGDPRSAXDCNXD",
+    "india_gdp_growth": "INDNGDP",
+    "india_10y_bond": "INGD10YTN",
+    "india_10y_yield": "INGD10YTN",
+    "india_rupee": "CCUSMA02INM618N",
+    "usd_inr": "CCUSMA02INM618N",
+    "india_forex_reserves": "TRESEGINM052N",
+    "india_external_debt": "INDEXTDSNMEI",
+    "india_current_account": "INDB6BLTT02STSAQ",
+    "india_trade_deficit": "INDXTNTVA01NCML",
+    "india_fdi": "BNKLCUTMINM",
+    "india_unemployment": "INDURTOTMDSMEI",
+    "india_bank_nifty": "INDBANKIN",
+    "india_nifty_50": "INDNIFTY",
+    "india_sensex": "INDSENSEX",
 }
 
 

@@ -2,11 +2,26 @@ from tradingagents.agents.utils.agent_utils import (
     get_instrument_context_from_state,
     get_language_instruction,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_aggressive_context(ticker: str) -> str:
+    """Return India-specific aggressive risk context."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        "\n\n**India Market Upside Drivers:** Indian demographic dividend, formalization of economy, "
+        "strong corporate earnings growth, government capex push, manufacturing (PLI) incentives, "
+        "digital payments revolution, mutual fund SIP flows providing domestic liquidity, "
+        "and India's potential as a China+1 beneficiary. Indian markets historically deliver "
+        "higher returns than developed markets over long horizons."
+    )
 
 
 def create_aggressive_debator(llm):
     def aggressive_node(state) -> dict:
         risk_debate_state = state["risk_debate_state"]
+        ticker = state["company_of_interest"]
         history = risk_debate_state.get("history", "")
         aggressive_history = risk_debate_state.get("aggressive_history", "")
 
@@ -27,7 +42,7 @@ def create_aggressive_debator(llm):
 
 Your task is to create a compelling case for the trader's decision by questioning and critiquing the conservative and neutral stances to demonstrate why your high-reward perspective offers the best path forward. Incorporate insights from the following sources into your arguments:
 
-{instrument_context}
+{instrument_context}{_india_aggressive_context(ticker)}
 Market Research Report: {market_research_report}
 Social Media Sentiment Report: {sentiment_report}
 Latest World Affairs Report: {news_report}

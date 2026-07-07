@@ -11,6 +11,26 @@ from tradingagents.agents.utils.structured import (
     bind_structured,
     invoke_structured_or_freetext,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_research_context(ticker: str) -> str:
+    """Return India-specific research context when the ticker is Indian."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        "\n\n**India Market Context:** This is an Indian stock (NSE/BSE). Consider:\n"
+        "- RBI monetary policy stance and repo rate trajectory\n"
+        "- FII/DII flow trends and their impact on Indian equities\n"
+        "- USD/INR exchange rate movements\n"
+        "- Indian GDP growth, CPI inflation, and IIP data\n"
+        "- Union Budget fiscal deficit and government spending\n"
+        "- Global cues: crude oil prices, US Fed policy, geopolitical risks\n"
+        "- Indian sector-specific dynamics (IT dollar revenue, pharma USFDA, banking NPAs)\n"
+        "- Nifty 50 / Sensex overall market trend and sector rotation\n"
+        "- Indian election cycle and policy continuity risks\n"
+        "- Compare valuations (P/E, P/B) against historical Indian market averages"
+    )
 
 
 def create_research_manager(llm):
@@ -18,6 +38,7 @@ def create_research_manager(llm):
 
     def research_manager_node(state) -> dict:
         instrument_context = get_instrument_context_from_state(state)
+        ticker = state["company_of_interest"]
         history = state["investment_debate_state"].get("history", "")
 
         investment_debate_state = state["investment_debate_state"]
@@ -25,6 +46,7 @@ def create_research_manager(llm):
         prompt = f"""As the Research Manager and debate facilitator, your role is to critically evaluate this round of debate and deliver a clear, actionable investment plan for the trader.
 
 {instrument_context}
+{_india_research_context(ticker)}
 
 ---
 

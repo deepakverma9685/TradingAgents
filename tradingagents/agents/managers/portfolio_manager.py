@@ -19,6 +19,24 @@ from tradingagents.agents.utils.structured import (
     bind_structured,
     invoke_structured_or_freetext,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_pm_context(ticker: str) -> str:
+    """Return India-specific portfolio context when the ticker is Indian."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        "\n\n**India Market Risk Context:**\n"
+        "- RBI policy decisions and liquidity conditions\n"
+        "- FII/DII flow divergence as a risk signal\n"
+        "- Indian rupee volatility and impact on FII flows\n"
+        "- Indian political/regulatory risks (taxation, policy changes)\n"
+        "- Global risk-off events disproportionately impact Indian markets\n"
+        "- Indian stock-specific risks: promoter pledging, corporate governance, related-party transactions\n"
+        "- Sector rotation within Indian markets\n"
+        "- Compare risk-reward against Indian bond yields (~7% risk-free rate)"
+    )
 
 
 def create_portfolio_manager(llm):
@@ -26,6 +44,7 @@ def create_portfolio_manager(llm):
 
     def portfolio_manager_node(state) -> dict:
         instrument_context = get_instrument_context_from_state(state)
+        ticker = state["company_of_interest"]
 
         history = state["risk_debate_state"]["history"]
         risk_debate_state = state["risk_debate_state"]
@@ -42,6 +61,7 @@ def create_portfolio_manager(llm):
         prompt = f"""As the Portfolio Manager, synthesize the risk analysts' debate and deliver the final trading decision.
 
 {instrument_context}
+{_india_pm_context(ticker)}
 
 ---
 

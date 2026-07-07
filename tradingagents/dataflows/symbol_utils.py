@@ -141,3 +141,35 @@ def normalize_symbol(raw: str) -> str:
 def is_yahoo_safe(symbol: str) -> bool:
     """True when ``symbol`` only contains characters Yahoo symbols use."""
     return bool(symbol) and _YAHOO_SAFE.fullmatch(symbol) is not None
+
+
+# Indian exchange suffixes used by Yahoo Finance for NSE/BSE-listed stocks.
+_INDIAN_EXCHANGE_SUFFIXES = (".NS", ".BO")
+
+
+def is_indian_ticker(symbol: str) -> bool:
+    """Return True if ``symbol`` ends with an Indian exchange suffix (``.NS`` or ``.BO``).
+
+    Used by vendor adapters (Alpha Vantage, StockTwits, Reddit) that do not
+    recognise Yahoo's NSE/BSE suffixes and need the bare ticker instead.
+    """
+    if not isinstance(symbol, str):
+        return False
+    upper = symbol.strip().upper()
+    return upper.endswith(_INDIAN_EXCHANGE_SUFFIXES)
+
+
+def strip_exchange_suffix(symbol: str) -> str:
+    """Strip Indian exchange suffix (``.NS`` / ``.BO``) from a ticker, if present.
+
+    Returns the bare ticker (e.g. ``RELIANCE.NS`` → ``RELIANCE``) so it can be
+    passed to vendors that do not recognise Yahoo's exchange suffixes. Non-Indian
+    symbols are returned unchanged.
+    """
+    if not isinstance(symbol, str):
+        return symbol
+    upper = symbol.strip().upper()
+    for suffix in _INDIAN_EXCHANGE_SUFFIXES:
+        if upper.endswith(suffix):
+            return symbol.strip()[: -len(suffix)].strip()
+    return symbol.strip()

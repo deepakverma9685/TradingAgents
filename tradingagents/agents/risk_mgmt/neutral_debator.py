@@ -2,11 +2,27 @@ from tradingagents.agents.utils.agent_utils import (
     get_instrument_context_from_state,
     get_language_instruction,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_neutral_context(ticker: str) -> str:
+    """Return India-specific neutral/balanced risk context."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        "\n\n**India Market Balanced View:** Indian markets offer structural growth (demographics, "
+        "digitalization, formalization) but at premium valuations. Key balancing factors: "
+        "RBI policy vs global central bank divergence, FII selling vs DII buying dynamic, "
+        "Indian rupee stability vs dollar strength, domestic consumption story vs global demand slowdown, "
+        "and Indian market's historical tendency to mean-revert after sharp moves. "
+        "Consider both the India growth premium and the emerging market risk premium."
+    )
 
 
 def create_neutral_debator(llm):
     def neutral_node(state) -> dict:
         risk_debate_state = state["risk_debate_state"]
+        ticker = state["company_of_interest"]
         history = risk_debate_state.get("history", "")
         neutral_history = risk_debate_state.get("neutral_history", "")
 
@@ -27,7 +43,7 @@ def create_neutral_debator(llm):
 
 Your task is to challenge both the Aggressive and Conservative Analysts, pointing out where each perspective may be overly optimistic or overly cautious. Use insights from the following data sources to support a moderate, sustainable strategy to adjust the trader's decision:
 
-{instrument_context}
+{instrument_context}{_india_neutral_context(ticker)}
 Market Research Report: {market_research_report}
 Social Media Sentiment Report: {sentiment_report}
 Latest World Affairs Report: {news_report}

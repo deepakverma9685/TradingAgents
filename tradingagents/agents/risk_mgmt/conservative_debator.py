@@ -2,11 +2,28 @@ from tradingagents.agents.utils.agent_utils import (
     get_instrument_context_from_state,
     get_language_instruction,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_conservative_context(ticker: str) -> str:
+    """Return India-specific conservative risk context."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        "\n\n**India Market Risk Factors:** Indian market volatility (India VIX ~12-25 range), "
+        "FII outflow risk during global risk-off events, rupee depreciation pressure, "
+        "political/regulatory uncertainty (taxation changes, policy flip-flops), "
+        "corporate governance concerns (promoter pledging, related-party transactions), "
+        "elevated retail participation creating froth in small/midcaps, "
+        "and Indian market's high correlation with US dollar and crude oil prices. "
+        "Indian equities trade at premium valuations (P/E ~20-25x) leaving limited margin of safety."
+    )
 
 
 def create_conservative_debator(llm):
     def conservative_node(state) -> dict:
         risk_debate_state = state["risk_debate_state"]
+        ticker = state["company_of_interest"]
         history = risk_debate_state.get("history", "")
         conservative_history = risk_debate_state.get("conservative_history", "")
 
@@ -27,7 +44,7 @@ def create_conservative_debator(llm):
 
 Your task is to actively counter the arguments of the Aggressive and Neutral Analysts, highlighting where their views may overlook potential threats or fail to prioritize sustainability. Respond directly to their points, drawing from the following data sources to build a convincing case for a low-risk approach adjustment to the trader's decision:
 
-{instrument_context}
+{instrument_context}{_india_conservative_context(ticker)}
 Market Research Report: {market_research_report}
 Social Media Sentiment Report: {sentiment_report}
 Latest World Affairs Report: {news_report}

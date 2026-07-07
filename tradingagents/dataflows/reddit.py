@@ -30,7 +30,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .symbol_utils import crypto_base
+from .symbol_utils import crypto_base, is_indian_ticker, strip_exchange_suffix
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +47,11 @@ _ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
 # discussion. wallstreetbets has the most volume but most noise; stocks /
 # investing trend more measured. Caller can override.
 DEFAULT_SUBREDDITS = ("wallstreetbets", "stocks", "investing")
+
+# Indian finance subreddits used when the ticker carries an Indian exchange
+# suffix (``.NS`` / ``.BO``). These surface domestic retail sentiment, FII/DII
+# discussion, and India-specific market narratives.
+INDIAN_SUBREDDITS = ("IndiaInvestments", "IndianStockMarket", "IndianStreetBets", "DalalStreetTalks")
 
 
 def _search_qs(ticker: str, limit: int) -> str:
@@ -190,7 +195,7 @@ def _fetch_subreddit(
 
 def fetch_reddit_posts(
     ticker: str,
-    subreddits: Iterable[str] = DEFAULT_SUBREDDITS,
+    subreddits: Iterable[str] | None = None,
     limit_per_sub: int = 5,
     timeout: float = 10.0,
     inter_request_delay: float = 1.0,
@@ -198,26 +203,37 @@ def fetch_reddit_posts(
     """Fetch recent Reddit posts mentioning ``ticker`` across finance
     subreddits and return them as a formatted plaintext block.
 
+    When ``subreddits`` is None (default), the function auto-selects subreddits
+    based on the ticker: Indian finance subreddits for ``.NS``/``.BO`` tickers,
+    and the default US subreddits otherwise.
+
     ``inter_request_delay`` paces the (now RSS-only) per-subreddit requests to
     stay under Reddit's public per-IP rate limit; combined with the RSS-first
     path it makes 429s rare even when several analyses run back-to-back.
     """
+    # Auto-select subreddits based on ticker exchange suffix
+    if subreddits is None:
+        subreddits = INDIAN_SUBREDDITS if is_indian_ticker(ticker) else DEFAULT_SUBREDDITS
+
     # Crypto reaches us as a Yahoo pair (BTC-USD); search Reddit for the base
     # ("BTC") so the query actually matches discussion instead of near-nothing.
-    ticker = crypto_base(ticker) or ticker
+    # Indian tickers get their exchange suffix stripped for better Reddit search.
+    search_term = crypto_base(ticker) or ticker
+    if is_indian_ticker(search_term):
+        search_term = strip_exchange_suffix(search_term)
     blocks = []
     total_posts = 0
     for i, sub in enumerate(subreddits):
         if i > 0:
             time.sleep(inter_request_delay)
-        posts = _fetch_subreddit(ticker, sub, limit_per_sub, timeout)
+        posts = _fetch_subreddit(search_term, sub, limit_per_sub, timeout)
         total_posts += len(posts)
         if not posts:
-            blocks.append(f"r/{sub}: <no posts found mentioning {ticker.upper()} in the past 7 days>")
+            blocks.append(f"r/{sub}: <no posts found mentioning {search_term.upper()} in the past 7 days>")
             continue
 
         via_rss = any(p.get("source") == "rss" for p in posts)
-        header = f"r/{sub} — {len(posts)} recent posts mentioning {ticker.upper()}"
+        header = f"r/{sub} — {len(posts)} recent posts mentioning {search_term.upper()}"
         header += " (via RSS feed; scores/comments unavailable):" if via_rss else ":"
         lines = [header]
         for p in posts:
@@ -244,7 +260,7 @@ def fetch_reddit_posts(
 
     if total_posts == 0:
         return (
-            f"<no Reddit posts found mentioning {ticker.upper()} across "
+            f"<no Reddit posts found mentioning {search_term.upper()} across "
             f"{', '.join(f'r/{s}' for s in subreddits)} in the past 7 days>"
         )
     return "\n\n".join(blocks)

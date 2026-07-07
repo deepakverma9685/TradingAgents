@@ -25,4 +25,5 @@ WORKDIR /home/appuser/app
 
 COPY --from=builder --chown=appuser:appuser /build .
 
+# Default entrypoint: CLI mode. Override with --entrypoint tradingagents-web for web UI.
 ENTRYPOINT ["tradingagents"]

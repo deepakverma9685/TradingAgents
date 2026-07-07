@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 
 from .errors import VendorNotConfiguredError, VendorRateLimitError
+from .symbol_utils import strip_exchange_suffix
 
 API_BASE_URL = "https://www.alphavantage.co/query"
 
@@ -59,6 +60,16 @@ class AlphaVantageRateLimitError(VendorRateLimitError):
     """Raised when the Alpha Vantage API rate limit is exceeded."""
     pass
 
+def _normalize_symbol_for_alpha_vantage(symbol: str) -> str:
+    """Strip Indian exchange suffixes (``.NS``, ``.BO``) for Alpha Vantage.
+
+    Alpha Vantage does not recognise Yahoo Finance's NSE/BSE exchange suffixes,
+    so ``RELIANCE.NS`` must be sent as ``RELIANCE``. Non-Indian symbols pass
+    through unchanged.
+    """
+    return strip_exchange_suffix(symbol)
+
+
 def _make_api_request(function_name: str, params: dict) -> dict | str:
     """Helper function to make API requests and handle responses.
 
@@ -67,6 +78,10 @@ def _make_api_request(function_name: str, params: dict) -> dict | str:
     """
     # Create a copy of params to avoid modifying the original
     api_params = params.copy()
+    # Strip Indian exchange suffixes from symbol/ticker params for Alpha Vantage
+    for key in ("symbol", "ticker"):
+        if key in api_params and isinstance(api_params[key], str):
+            api_params[key] = _normalize_symbol_for_alpha_vantage(api_params[key])
     api_params.update({
         "function": function_name,
         "apikey": get_api_key(),

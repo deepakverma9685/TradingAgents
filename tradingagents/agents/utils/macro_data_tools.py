@@ -11,7 +11,10 @@ def get_macro_indicators(
         str,
         "Macro indicator: a friendly alias such as 'cpi', 'core_pce', "
         "'unemployment', 'fed_funds_rate', '10y_treasury', 'yield_curve', "
-        "'real_gdp', 'vix', or a raw FRED series ID such as 'CPIAUCSL'.",
+        "'real_gdp', 'vix', or a raw FRED series ID such as 'CPIAUCSL'. "
+        "For Indian markets, use: 'rbi_repo_rate', 'india_cpi', 'india_iip', "
+        "'india_gdp', 'india_10y_bond', 'usd_inr', 'india_forex_reserves', "
+        "'india_current_account', 'india_trade_deficit', 'india_unemployment'.",
     ],
     curr_date: Annotated[str, "Current date in yyyy-mm-dd format; the end of the window"],
     look_back_days: Annotated[

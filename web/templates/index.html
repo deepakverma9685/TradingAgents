@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradingAgents — Multi-Agent Trading Analysis</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        * { font-family: 'Inter', sans-serif; }
+        .agent-pending { @apply bg-gray-100 text-gray-500 border-gray-200; }
+        .agent-running { @apply bg-blue-50 text-blue-700 border-blue-300 animate-pulse; }
+        .agent-done { @apply bg-green-50 text-green-700 border-green-300; }
+        .agent-error { @apply bg-red-50 text-red-700 border-red-300; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-down { animation: slideDown 0.3s ease-out; }
+        @keyframes slideDown { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 2000px; } }
+        .typing-dot { animation: typingDot 1.4s infinite; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typingDot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+        #report-content h1 { @apply text-2xl font-bold text-gray-900 mt-6 mb-3; }
+        #report-content h2 { @apply text-xl font-bold text-gray-800 mt-5 mb-2; }
+        #report-content h3 { @apply text-lg font-semibold text-gray-700 mt-4 mb-2; }
+        #report-content p { @apply text-gray-600 leading-relaxed mb-3; }
+        #report-content ul { @apply list-disc list-inside text-gray-600 mb-3 space-y-1; }
+        #report-content strong { @apply font-semibold text-gray-800; }
+        #report-content blockquote { @apply border-l-4 border-blue-300 pl-4 italic text-gray-500 my-3; }
+        .section-card { transition: all 0.3s ease; }
+        .section-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-md">
+                    <span class="text-white font-bold text-lg">TA</span>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-900">TradingAgents</h1>
+                    <p class="text-xs text-gray-500">Multi-Agent LLM Trading Framework</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="status-badge" class="hidden px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Idle</span>
+                <button onclick="toggleReportsPanel()" class="text-sm text-gray-500 hover:text-gray-700 transition flex items-center space-x-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Saved Reports</span>
+                    <span id="saved-reports-badge" class="hidden ml-1 bg-blue-100 text-blue-700 text-xs font-medium px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <a href="https://github.com/TauricResearch/TradingAgents" target="_blank" class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Two-column layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left: Input Form -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sticky top-8">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-1">New Analysis</h2>
+                    <p class="text-sm text-gray-500 mb-6">Configure your trading analysis parameters</p>
+
+                    <form id="analysis-form" class="space-y-5">
+                        <!-- Ticker -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ticker Symbol</label>
+                            <input type="text" id="ticker" name="ticker" value="RELIANCE.NS"
+                                   class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                                   placeholder="e.g. AAPL, RELIANCE.NS, TCS.NS">
+                            <p class="text-xs text-gray-400 mt-1">Use .NS for NSE, .BO for BSE India</p>
+                        </div>
+
+                        <!-- Date -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Analysis Date</label>
+                            <input type="date" id="analysis_date" name="analysis_date"
+                                   class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        </div>
+
+                        <!-- Agents (All 13) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-sm font-medium text-gray-700">Agents</label>
+                                <div class="flex space-x-2">
+                                    <button type="button" onclick="selectAllAgents(true)" class="text-xs text-blue-600 hover:text-blue-800 font-medium transition">Select All</button>
+                                    <span class="text-xs text-gray-300">|</span>
+                                    <button type="button" onclick="selectAllAgents(false)" class="text-xs text-blue-600 hover:text-blue-800 font-medium transition">Unselect All</button>
+                                </div>
+                            </div>
+                            <div class="space-y-1">
+                                <!-- Analyst Team -->
+                                <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-2 mb-1">📊 Analyst Team</div>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Market Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">📊 Market Analyst</span><p class="text-xs text-gray-400">Technical analysis & indicators</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Sentiment Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">💬 Sentiment Analyst</span><p class="text-xs text-gray-400">Social media & Reddit sentiment</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="News Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">📰 News Analyst</span><p class="text-xs text-gray-400">News & macro analysis</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Fundamentals Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">📈 Fundamentals Analyst</span><p class="text-xs text-gray-400">Financial statements & ratios</p></div>
+                                </label>
+
+                                <!-- Research Team -->
+                                <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">🧠 Research Team</div>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Bull Researcher" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">🐂 Bull Researcher</span><p class="text-xs text-gray-400">Bullish case analysis</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Bear Researcher" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">🐻 Bear Researcher</span><p class="text-xs text-gray-400">Bearish case analysis</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Research Manager" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">👨‍💼 Research Manager</span><p class="text-xs text-gray-400">Debate moderator & judge</p></div>
+                                </label>
+
+                                <!-- Trading Team -->
+                                <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">💰 Trading Team</div>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Trader" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">💰 Trader</span><p class="text-xs text-gray-400">Entry/exit planning & position sizing</p></div>
+                                </label>
+
+                                <!-- Risk Management -->
+                                <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">🛡️ Risk Management</div>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Aggressive Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">🔥 Aggressive Analyst</span><p class="text-xs text-gray-400">Upside risk assessment</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Neutral Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">⚖️ Neutral Analyst</span><p class="text-xs text-gray-400">Balanced risk assessment</p></div>
+                                </label>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Conservative Analyst" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">🛡️ Conservative Analyst</span><p class="text-xs text-gray-400">Downside protection analysis</p></div>
+                                </label>
+
+                                <!-- Portfolio Management -->
+                                <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1">🏦 Portfolio Management</div>
+                                <label class="flex items-center space-x-3 p-2 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50/30 transition cursor-pointer">
+                                    <input type="checkbox" name="agents" value="Portfolio Manager" checked class="agent-cb w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                                    <div><span class="text-sm font-medium text-gray-700">🏦 Portfolio Manager</span><p class="text-xs text-gray-400">Final decision maker</p></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- LLM Provider -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">LLM Provider</label>
+                            <select id="llm_provider" name="llm_provider"
+                                    class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-white">
+                                <option value="deepseek">DeepSeek</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="anthropic">Anthropic Claude</option>
+                                <option value="google">Google Gemini</option>
+                                <option value="openrouter">OpenRouter</option>
+                                <option value="ollama">Ollama (Local)</option>
+                            </select>
+                        </div>
+
+                        <!-- Model selection -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                            <input type="text" id="deep_think_llm" name="deep_think_llm" value="deepseek-chat"
+                                   class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                                   placeholder="Model name">
+                        </div>
+
+                        <!-- Debate rounds -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Debate Rounds</label>
+                                <input type="number" id="max_debate_rounds" name="max_debate_rounds" value="1" min="0" max="10"
+                                       class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Risk Rounds</label>
+                                <input type="number" id="max_risk_rounds" name="max_risk_rounds" value="1" min="0" max="10"
+                                       class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                            </div>
+                        </div>
+
+                        <!-- Submit -->
+                        <button type="submit" id="analyze-btn"
+                                class="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-700 text-white font-semibold rounded-xl shadow-md hover:from-blue-700 hover:to-indigo-800 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span id="btn-text">🚀 Start Analysis</span>
+                            <span id="btn-spinner" class="hidden">
+                                <svg class="animate-spin inline-block w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                Analyzing...
+                            </span>
+                        </button>
+                        <!-- Cancel button (hidden by default) -->
+                        <button type="button" id="cancel-btn"
+                                class="hidden w-full py-3 px-4 bg-gradient-to-r from-red-500 to-red-700 text-white font-semibold rounded-xl shadow-md hover:from-red-600 hover:to-red-800 focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition">
+                            ⏹ Stop Analysis
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right: Results -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Agent Progress -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold text-gray-900">Agent Progress</h2>
+                        <div id="stats-display" class="text-xs text-gray-400">⏱ 00:00</div>
+                    </div>
+                    <div id="agent-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+
+                <!-- Live Messages -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-4">Live Feed</h2>
+                    <div id="message-feed" class="space-y-1 max-h-48 overflow-y-auto text-sm font-mono text-gray-600">
+                        <p class="text-gray-400 italic">Waiting to start...</p>
+                    </div>
+                </div>
+
+                <!-- Reports -->
+                <div id="reports-container" class="space-y-4">
+                    <!-- Filled dynamically -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="border-t border-gray-200 mt-12 py-6 text-center text-sm text-gray-400">
+        TradingAgents © <a href="https://github.com/TauricResearch" class="text-blue-500 hover:underline">Tauric Research</a> — Built for Indian & Global Markets
+    </footer>
+
+    <script>
+        // Set today's date
+        document.getElementById('analysis_date').value = new Date().toISOString().split('T')[0];
+
+        // ── Agent definitions ──────────────────────────────────────────────
+        const ALL_AGENTS = [
+            { id: 'Market Analyst', team: 'Analyst Team', icon: '📊' },
+            { id: 'Sentiment Analyst', team: 'Analyst Team', icon: '💬' },
+            { id: 'News Analyst', team: 'Analyst Team', icon: '📰' },
+            { id: 'Fundamentals Analyst', team: 'Analyst Team', icon: '📈' },
+            { id: 'Bull Researcher', team: 'Research Team', icon: '🐂' },
+            { id: 'Bear Researcher', team: 'Research Team', icon: '🐻' },
+            { id: 'Research Manager', team: 'Research Team', icon: '👨‍💼' },
+            { id: 'Trader', team: 'Trading Team', icon: '💰' },
+            { id: 'Aggressive Analyst', team: 'Risk Mgmt', icon: '🔥' },
+            { id: 'Neutral Analyst', team: 'Risk Mgmt', icon: '⚖️' },
+            { id: 'Conservative Analyst', team: 'Risk Mgmt', icon: '🛡️' },
+            { id: 'Portfolio Manager', team: 'Portfolio Mgmt', icon: '🏦' },
+        ];
+
+        const agentStatuses = {};
+        // Initialize all as pending
+        ALL_AGENTS.forEach(a => agentStatuses[a.id] = 'pending');
+
+        let currentAnalysisId = null;
+        let eventSource = null;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 5;
+        let isAnalysisRunning = false;
+
+        // ── Render agent grid (only shows selected/active agents) ──────────
+        function renderAgentGrid() {
+            const grid = document.getElementById('agent-grid');
+            grid.innerHTML = '';
+            // Get currently checked agents from the form
+            const checkedAgents = new Set(
+                Array.from(document.querySelectorAll('input[name="agents"]:checked')).map(cb => cb.value)
+            );
+            // If nothing checked, show all (fallback)
+            const showAgents = checkedAgents.size > 0
+                ? ALL_AGENTS.filter(a => checkedAgents.has(a.id))
+                : ALL_AGENTS;
+
+            if (showAgents.length === 0) {
+                grid.innerHTML = '<p class="col-span-full text-sm text-gray-400 text-center py-4">No agents selected. Check some agents in the form.</p>';
+                return;
+            }
+
+            showAgents.forEach(agent => {
+                const status = agentStatuses[agent.id] || 'pending';
+                const statusClass = status === 'pending' ? 'agent-pending' :
+                                    status === 'in_progress' ? 'agent-running' :
+                                    status === 'completed' ? 'agent-done' : 'agent-error';
+                const statusLabel = status === 'pending' ? 'Pending' :
+                                    status === 'in_progress' ? 'Running...' :
+                                    status === 'completed' ? '✅ Done' : '❌ Error';
+                const div = document.createElement('div');
+                div.id = `agent-${agent.id.replace(/\s+/g, '-')}`;
+                div.className = `border rounded-xl p-3 text-center transition-all fade-in ${statusClass}`;
+                div.innerHTML = `
+                    <div class="text-2xl mb-1">${agent.icon}</div>
+                    <div class="text-xs font-medium">${agent.id}</div>
+                    <div class="text-xs mt-1 opacity-75">${statusLabel}</div>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function updateAgentStatus(agent, status) {
+            agentStatuses[agent] = status;
+            const el = document.getElementById(`agent-${agent.replace(/\s+/g, '-')}`);
+            if (!el) return;
+            const statusClass = status === 'pending' ? 'agent-pending' :
+                                status === 'in_progress' ? 'agent-running' :
+                                status === 'completed' ? 'agent-done' : 'agent-error';
+            const statusLabel = status === 'pending' ? 'Pending' :
+                                status === 'in_progress' ? 'Running...' :
+                                status === 'completed' ? '✅ Done' : '❌ Error';
+            el.className = `border rounded-xl p-3 text-center transition-all fade-in ${statusClass}`;
+            const labelEl = el.querySelector('.opacity-75');
+            if (labelEl) labelEl.textContent = statusLabel;
+        }
+
+        // ── Message feed ───────────────────────────────────────────────────
+        function addMessage(msgType, content) {
+            const feed = document.getElementById('message-feed');
+            const p = document.createElement('p');
+            p.className = 'fade-in flex items-start space-x-2';
+            const typeColors = {
+                'System': 'text-blue-600',
+                'Tool': 'text-purple-600',
+                'Agent': 'text-green-600',
+            };
+            const color = typeColors[msgType] || 'text-gray-600';
+            const maxLen = 200;
+            const displayContent = content.length > maxLen ? content.slice(0, maxLen) + '...' : content;
+            p.innerHTML = `<span class="${color} font-medium min-w-[80px]">[${msgType}]</span><span>${escapeHtml(displayContent)}</span>`;
+            feed.appendChild(p);
+            feed.scrollTop = feed.scrollHeight;
+
+            // Remove placeholder
+            const placeholder = feed.querySelector('.italic');
+            if (placeholder) placeholder.remove();
+        }
+
+        // ── Report sections ────────────────────────────────────────────────
+        function addReportSection(section, content) {
+            const container = document.getElementById('reports-container');
+            const sectionTitles = {
+                'market_report': '📊 Market Analysis',
+                'sentiment_report': '💬 Social Sentiment',
+                'news_report': '📰 News Analysis',
+                'fundamentals_report': '📈 Fundamentals Analysis',
+                'investment_plan': '🧠 Research Team Decision',
+                'trader_investment_plan': '💰 Trading Team Plan',
+                'final_trade_decision': '🏦 Portfolio Management Decision',
+            };
+            const title = sectionTitles[section] || section;
+
+            // Check if section card already exists
+            let card = document.getElementById(`section-${section}`);
+            if (!card) {
+                card = document.createElement('div');
+                card.id = `section-${section}`;
+                card.className = 'bg-white rounded-2xl shadow-sm border border-gray-200 p-6 section-card fade-in';
+                card.innerHTML = `
+                    <h3 class="text-base font-semibold text-gray-900 mb-3">${title}</h3>
+                    <div id="section-content-${section}" class="prose prose-sm max-w-none text-gray-600"></div>
+                `;
+                container.appendChild(card);
+            }
+
+            const contentDiv = document.getElementById(`section-content-${section}`);
+            if (contentDiv) {
+                // Convert markdown-like content to HTML
+                contentDiv.innerHTML = renderMarkdown(content);
+            }
+        }
+
+        // ── Simple markdown renderer ───────────────────────────────────────
+        function renderMarkdown(text) {
+            if (!text) return '';
+            let html = escapeHtml(text);
+            // Code blocks (must be before other formatting)
+            html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre class="bg-gray-100 rounded-lg p-3 my-2 overflow-x-auto text-xs font-mono"><code>$2</code></pre>');
+            // Inline code
+            html = html.replace(/`([^`]+)`/g, '<code class="bg-gray-100 px-1 rounded text-xs font-mono">$1</code>');
+            // Headers
+            html = html.replace(/^#### (.+)$/gm, '<h4 class="font-semibold text-gray-700 mt-4 mb-1">$1</h4>');
+            html = html.replace(/^### (.+)$/gm, '<h3 class="font-semibold text-gray-800 mt-4 mb-1">$1</h3>');
+            html = html.replace(/^## (.+)$/gm, '<h2 class="font-semibold text-gray-900 mt-5 mb-2">$1</h2>');
+            html = html.replace(/^# (.+)$/gm, '<h1 class="font-bold text-gray-900 mt-6 mb-3">$1</h1>');
+            // Bold
+            html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            // Italic
+            html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+            // Horizontal rules
+            html = html.replace(/^---+\s*$/gm, '<hr class="my-4 border-gray-300">');
+            // Tables: | col1 | col2 |
+            html = html.replace(/^\|(.+)\|$/gm, function(m) {
+                const cells = m.split('|').filter(c => c.trim()).map(c => c.trim());
+                if (cells.every(c => /^[-:\s]+$/.test(c))) return ''; // skip separator row
+                return '<tr>' + cells.map(c => '<td class="border border-gray-300 px-3 py-1 text-xs">' + c + '</td>').join('') + '</tr>';
+            });
+            html = html.replace(/(<tr>.*<\/tr>\n?)+/g, '<table class="min-w-full border-collapse my-3">$&</table>');
+            // Bullet points
+            html = html.replace(/^- (.+)$/gm, '<li class="text-gray-600">$1</li>');
+            html = html.replace(/(<li.*<\/li>\n?)+/g, '<ul class="list-disc list-inside mb-3 space-y-1">$&</ul>');
+            // Numbered lists
+            html = html.replace(/^\d+\. (.+)$/gm, '<li class="text-gray-600">$1</li>');
+            html = html.replace(/(?:<li.*<\/li>\n?)+/g, function(m) {
+                if (m.includes('<ul')) return m;
+                return '<ol class="list-decimal list-inside mb-3 space-y-1">' + m + '</ol>';
+            });
+            // Blockquotes
+            html = html.replace(/^> (.+)$/gm, '<blockquote class="border-l-4 border-blue-300 pl-4 italic text-gray-500 my-2">$1</blockquote>');
+            // Line breaks — preserve paragraph separation
+            html = html.replace(/\n\n/g, '</p><p class="text-gray-600 leading-relaxed mb-2">');
+            html = html.replace(/\n/g, '<br>');
+            return '<p class="text-gray-600 leading-relaxed mb-2">' + html + '</p>';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ── Stats ──────────────────────────────────────────────────────────
+        function getVisibleAgentCount() {
+            // Count agents that are actually rendered in the grid
+            return document.querySelectorAll('#agent-grid > div').length;
+        }
+
+        function updateStats(stats) {
+            const display = document.getElementById('stats-display');
+            if (stats.elapsed) {
+                const total = getVisibleAgentCount();
+                const completed = document.querySelectorAll('#agent-grid > div.agent-done').length;
+                display.textContent = `⏱ ${stats.elapsed} | Agents: ${completed}/${total}`;
+            }
+        }
+
+        // ── SSE Connection ─────────────────────────────────────────────────
+        function connectSSE(analysisId) {
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            reconnectAttempts = 0;
+            eventSource = new EventSource(`/stream/${analysisId}`);
+
+            eventSource.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    handleEvent(data);
+                } catch (e) {
+                    console.error('SSE parse error:', e);
+                }
+            };
+
+            eventSource.onerror = function() {
+                // If we got a done/closed event, don't reconnect
+                if (!isAnalysisRunning) return;
+
+                console.error('SSE connection error, attempting reconnect...');
+                eventSource.close();
+
+                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                    reconnectAttempts++;
+                    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 10000);
+                    setTimeout(() => {
+                        if (isAnalysisRunning && currentAnalysisId) {
+                            connectSSE(currentAnalysisId);
+                        }
+                    }, delay);
+                } else {
+                    addMessage('System', '⚠️ Connection lost. Please refresh to check results.');
+                    const badge = document.getElementById('status-badge');
+                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700';
+                    badge.textContent = '⚠️ Disconnected';
+                    endAnalysis();
+                }
+            };
+        }
+
+        function endAnalysis() {
+            isAnalysisRunning = false;
+            stopTimer();
+            stopPolling();
+            // Remove "Live" indicator
+            const progressHeader = document.querySelector('#agent-grid')?.closest('.bg-white')?.querySelector('h2');
+            if (progressHeader) {
+                progressHeader.innerHTML = 'Agent Progress';
+            }
+            document.getElementById('analyze-btn').disabled = false;
+            document.getElementById('btn-text').classList.remove('hidden');
+            document.getElementById('btn-spinner').classList.add('hidden');
+            document.getElementById('cancel-btn').classList.add('hidden');
+            document.getElementById('analyze-btn').classList.remove('hidden');
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        }
+
+        // ── Polling fallback ──────────────────────────────────────────────
+        // Periodically check the result endpoint in case SSE events are lost.
+        let pollInterval = null;
+
+        function startPolling(analysisId) {
+            stopPolling();
+            pollInterval = setInterval(async () => {
+                if (!isAnalysisRunning || !analysisId) {
+                    stopPolling();
+                    return;
+                }
+                try {
+                    const resp = await fetch(`/result/${analysisId}`);
+                    const data = await resp.json();
+                    if (data.status === 'completed' || data.status === 'cancelled' || data.status === 'error') {
+                        // Analysis ended but SSE didn't deliver the done event
+                        if (isAnalysisRunning) {
+                            const badge = document.getElementById('status-badge');
+                            if (badge) {
+                                if (data.status === 'completed') {
+                                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700';
+                                    badge.textContent = '✅ Complete';
+                                    addMessage('System', '✅ Analysis complete (poll).');
+                                } else if (data.status === 'cancelled') {
+                                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700';
+                                    badge.textContent = '⏹ Cancelled';
+                                    addMessage('System', '⏹ Analysis cancelled (poll).');
+                                } else {
+                                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700';
+                                    badge.textContent = '❌ Error';
+                                    addMessage('System', `❌ Error: ${data.error || 'Unknown'} (poll).`);
+                                }
+                                badge.classList.remove('hidden');
+                            }
+                            endAnalysis();
+                        }
+                    }
+                } catch (e) {
+                    // Ignore poll errors (connection may be down temporarily)
+                }
+            }, 3000);
+        }
+
+        function stopPolling() {
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+        }
+
+        // ── Re-render agent grid when checkboxes change ────────────────────
+        document.querySelectorAll('input[name="agents"]').forEach(cb => {
+            cb.addEventListener('change', function() {
+                // Only re-render if no analysis is running
+                if (!isAnalysisRunning) {
+                    // Update statuses for visible agents
+                    const checked = new Set(
+                        Array.from(document.querySelectorAll('input[name="agents"]:checked')).map(c => c.value)
+                    );
+                    const pipelineAgents = ['Bull Researcher', 'Bear Researcher', 'Research Manager', 'Trader',
+                                            'Aggressive Analyst', 'Neutral Analyst', 'Conservative Analyst', 'Portfolio Manager'];
+                    const allShown = new Set([...checked, ...pipelineAgents]);
+                    Object.keys(agentStatuses).forEach(k => {
+                        if (!allShown.has(k)) delete agentStatuses[k];
+                    });
+                    renderAgentGrid();
+                }
+            });
+        });
+
+        function handleEvent(data) {
+            switch (data.type) {
+                case 'connected':
+                    console.log('SSE connected');
+                    break;
+                case 'keepalive':
+                    break;
+                case 'agent_status':
+                    updateAgentStatus(data.agent, data.status);
+                    break;
+                case 'message':
+                    addMessage(data.msg_type, data.content);
+                    break;
+                case 'report_section':
+                    addReportSection(data.section, data.content);
+                    break;
+                case 'stats':
+                    updateStats(data);
+                    break;
+                case 'done':
+                    const badge = document.getElementById('status-badge');
+                    // Remove "Live" indicator
+                    const progressHeader = document.querySelector('#agent-grid')?.closest('.bg-white')?.querySelector('h2');
+                    if (progressHeader) {
+                        progressHeader.innerHTML = 'Agent Progress';
+                    }
+                    if (data.error) {
+                        if (data.error === 'Cancelled by user') {
+                            badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700';
+                            badge.textContent = '⏹ Cancelled';
+                            addMessage('System', '⏹ Analysis cancelled — no report saved.');
+                        } else {
+                            badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700';
+                            badge.textContent = '❌ Error';
+                            addMessage('System', `❌ Error: ${data.error} — no report saved.`);
+                        }
+                    } else {
+                        badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700';
+                        badge.textContent = '✅ Complete';
+                        addMessage('System', '✅ Analysis complete! Report saved automatically.');
+                        // Refresh saved reports badge
+                        fetch('/reports').then(r => r.json()).then(d => {
+                            const b = document.getElementById('saved-reports-badge');
+                            if (b && d.reports) {
+                                b.textContent = d.reports.length;
+                                b.classList.remove('hidden');
+                            }
+                        }).catch(() => {});
+                    }
+                    endAnalysis();
+                    break;
+                case 'closed':
+                    endAnalysis();
+                    break;
+            }
+        }
+
+        // ── Select All / Unselect All ─────────────────────────────────────
+        function selectAllAgents(select) {
+            document.querySelectorAll('input[name="agents"]').forEach(cb => cb.checked = select);
+        }
+
+        // ── Live timer ────────────────────────────────────────────────────
+        let timerInterval = null;
+        let analysisStartTime = null;
+
+        function startTimer() {
+            analysisStartTime = Date.now();
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!analysisStartTime) return;
+                const elapsed = Math.floor((Date.now() - analysisStartTime) / 1000);
+                const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                const secs = String(elapsed % 60).padStart(2, '0');
+                const display = document.getElementById('stats-display');
+                const total = getVisibleAgentCount();
+                const completed = document.querySelectorAll('#agent-grid > div.agent-done').length;
+                if (total > 0) {
+                    display.textContent = `⏱ ${mins}:${secs} | Agents: ${completed}/${total}`;
+                } else {
+                    display.textContent = `⏱ ${mins}:${secs}`;
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            analysisStartTime = null;
+        }
+
+        // ── Cancel handler ────────────────────────────────────────────────
+        document.getElementById('cancel-btn').addEventListener('click', async function() {
+            if (!currentAnalysisId) return;
+            try {
+                await fetch(`/cancel/${currentAnalysisId}`, { method: 'POST' });
+                // Update badge immediately — don't wait for SSE event
+                const badge = document.getElementById('status-badge');
+                if (badge) {
+                    badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700';
+                    badge.textContent = '⏹ Cancelled';
+                    badge.classList.remove('hidden');
+                }
+                addMessage('System', '⏹ Analysis cancelled.');
+                // Reset UI immediately — do NOT rely on SSE to do this
+                endAnalysis();
+            } catch (err) {
+                console.error('Cancel failed:', err);
+                addMessage('System', `❌ Cancel failed: ${err.message}`);
+            }
+        });
+
+        // ── Form submission ────────────────────────────────────────────────
+        document.getElementById('analysis-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            // Disable button, show spinner
+            const btn = document.getElementById('analyze-btn');
+            btn.disabled = true;
+            document.getElementById('btn-text').classList.add('hidden');
+            document.getElementById('btn-spinner').classList.remove('hidden');
+
+            // Reset UI
+            Object.keys(agentStatuses).forEach(k => delete agentStatuses[k]);
+
+            // Collect form data first to know which agents are selected
+            const selectedAgents = Array.from(document.querySelectorAll('input[name="agents"]:checked')).map(cb => cb.value);
+            const analystMap = {
+                'Market Analyst': 'market',
+                'Sentiment Analyst': 'social',
+                'News Analyst': 'news',
+                'Fundamentals Analyst': 'fundamentals',
+            };
+            const analysts = selectedAgents.filter(a => analystMap[a]).map(a => analystMap[a]);
+
+            // Initialize statuses only for selected agents
+            const selectedSet = new Set(selectedAgents);
+            ALL_AGENTS.forEach(a => {
+                if (selectedSet.has(a.id)) {
+                    agentStatuses[a.id] = 'pending';
+                }
+            });
+            // Also include non-analyst pipeline agents (they're always part of the pipeline)
+            const pipelineAgents = ['Bull Researcher', 'Bear Researcher', 'Research Manager', 'Trader',
+                                    'Aggressive Analyst', 'Neutral Analyst', 'Conservative Analyst', 'Portfolio Manager'];
+            pipelineAgents.forEach(id => {
+                if (!agentStatuses[id]) agentStatuses[id] = 'pending';
+            });
+
+            renderAgentGrid();
+            document.getElementById('message-feed').innerHTML = '';
+            document.getElementById('reports-container').innerHTML = '';
+            document.getElementById('stats-display').textContent = '⏱ 00:00';
+            stopTimer();
+            startTimer();
+
+            // Show cancel button immediately
+            document.getElementById('cancel-btn').classList.remove('hidden');
+            document.getElementById('analyze-btn').classList.add('hidden');
+
+            // Show "Running" badge immediately (not only after SSE connects)
+            const badge = document.getElementById('status-badge');
+            if (badge) {
+                badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700';
+                badge.textContent = '🟢 Running';
+                badge.classList.remove('hidden');
+            }
+            const progressHeader = document.querySelector('#agent-grid')?.closest('.bg-white')?.querySelector('h2');
+            if (progressHeader) {
+                progressHeader.innerHTML = 'Agent Progress <span class="text-xs font-normal text-blue-600 ml-2 animate-pulse">● Live</span>';
+            }
+
+            // Show immediate feedback
+            addMessage('System', `🚀 Starting analysis for ${document.getElementById('ticker').value.trim()}...`);
+            addMessage('System', `Selected: ${selectedAgents.join(', ') || 'all agents'}`);
+
+            const payload = {
+                ticker: document.getElementById('ticker').value.trim(),
+                analysis_date: document.getElementById('analysis_date').value,
+                analysts: analysts.length > 0 ? analysts : ['market', 'social', 'news', 'fundamentals'],
+                selected_agents: selectedAgents,
+                llm_provider: document.getElementById('llm_provider').value,
+                deep_think_llm: document.getElementById('deep_think_llm').value.trim(),
+                quick_think_llm: document.getElementById('deep_think_llm').value.trim(),
+                max_debate_rounds: parseInt(document.getElementById('max_debate_rounds').value) || 1,
+                max_risk_rounds: parseInt(document.getElementById('max_risk_rounds').value) || 1,
+                output_language: 'English',
+            };
+
+            try {
+                const resp = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const result = await resp.json();
+                currentAnalysisId = result.analysis_id;
+                isAnalysisRunning = true;
+
+                addMessage('System', `🆔 Analysis ID: ${currentAnalysisId.slice(0, 8)}`);
+                connectSSE(currentAnalysisId);
+                // Start polling fallback in case SSE events are lost
+                startPolling(currentAnalysisId);
+            } catch (err) {
+                console.error('Failed to start analysis:', err);
+                endAnalysis();
+                addMessage('System', `❌ Failed to start: ${err.message}`);
+            }
+        });
+
+        // ── Saved Reports Panel ───────────────────────────────────────────
+        let reportsPanelVisible = false;
+
+        async function toggleReportsPanel() {
+            const container = document.getElementById('reports-panel');
+            if (!container) return;
+
+            reportsPanelVisible = !reportsPanelVisible;
+            if (reportsPanelVisible) {
+                container.classList.remove('hidden');
+                await loadSavedReports();
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        async function loadSavedReports() {
+            const list = document.getElementById('reports-list');
+            if (!list) return;
+            list.innerHTML = '<p class="text-sm text-gray-400">Loading...</p>';
+            try {
+                const resp = await fetch('/reports');
+                const data = await resp.json();
+                if (!data.reports || data.reports.length === 0) {
+                    list.innerHTML = '<p class="text-sm text-gray-400">No saved reports yet. Run an analysis and it will be saved automatically when complete.</p>';
+                    return;
+                }
+                // Update badge count
+                const badge = document.getElementById('saved-reports-badge');
+                if (badge) {
+                    badge.textContent = data.reports.length;
+                    badge.classList.remove('hidden');
+                }
+                list.innerHTML = '';
+                data.reports.forEach(r => {
+                    const div = document.createElement('div');
+                    const statusColor = r.status === 'completed' ? 'text-green-600' : 'text-gray-600';
+                    div.className = 'p-3 border border-gray-100 rounded-xl hover:bg-gray-50 hover:border-blue-200 cursor-pointer transition';
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between" onclick="viewSavedReport('${r.filename}')">
+                            <div class="flex items-center space-x-3">
+                                <span class="text-lg">📄</span>
+                                <div>
+                                    <span class="font-medium text-sm text-gray-800">${r.ticker}</span>
+                                    <span class="text-xs text-gray-400 ml-2">${r.date}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <span class="text-xs ${statusColor} font-medium">${r.status}</span>
+                                <span class="text-xs text-gray-400">${new Date(r.timestamp).toLocaleString()}</span>
+                            </div>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            } catch (err) {
+                list.innerHTML = '<p class="text-sm text-red-500">Failed to load reports.</p>';
+            }
+        }
+
+        async function viewSavedReport(filename) {
+            try {
+                const resp = await fetch(`/report/${filename}`);
+                const report = await resp.json();
+                const container = document.getElementById('report-viewer');
+                const content = document.getElementById('report-viewer-content');
+                if (!container || !content) return;
+
+                let html = `<div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-900">📄 ${report.parameters.ticker} — ${report.parameters.analysis_date}</h3>
+                    <div class="flex items-center space-x-3">
+                        <a href="/report/${filename}" download class="text-xs text-blue-600 hover:text-blue-800 transition flex items-center space-x-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span>Download JSON</span>
+                        </a>
+                        <button onclick="document.getElementById('report-viewer').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+                    </div>
+                </div>`;
+                html += `<div class="text-xs text-gray-400 mb-4">Status: <span class="font-medium text-green-600">${report.status}</span> | ID: ${report.analysis_id.slice(0, 8)} | ${new Date(report.timestamp).toLocaleString()}</div>`;
+
+                // Parameters
+                html += `<div class="bg-gray-50 rounded-xl p-3 mb-4 text-xs text-gray-600">
+                    <span class="font-medium">Provider:</span> ${report.parameters.llm_provider} |
+                    <span class="font-medium">Model:</span> ${report.parameters.model} |
+                    <span class="font-medium">Analysts:</span> ${(report.parameters.analysts || []).join(', ')} |
+                    <span class="font-medium">Debate:</span> ${report.parameters.max_debate_rounds}r |
+                    <span class="font-medium">Risk:</span> ${report.parameters.max_risk_rounds}r
+                </div>`;
+
+                // Report sections
+                const entries = Object.entries(report.reports || {});
+                if (entries.length === 0) {
+                    html += '<p class="text-sm text-gray-400 italic">No report sections available.</p>';
+                } else {
+                    for (const [title, text] of entries) {
+                        html += `<div class="mb-4 p-4 border border-gray-200 rounded-xl">
+                            <h4 class="text-sm font-semibold text-gray-800 mb-2">${title}</h4>
+                            <div class="text-xs text-gray-600 max-h-80 overflow-y-auto leading-relaxed">${renderMarkdown(String(text).slice(0, 5000))}</div>
+                            ${String(text).length > 5000 ? `<p class="text-xs text-blue-500 mt-1">... (truncated, ${String(text).length} chars total)</p>` : ''}
+                        </div>`;
+                    }
+                }
+
+                content.innerHTML = html;
+                container.classList.remove('hidden');
+                container.scrollIntoView({ behavior: 'smooth' });
+            } catch (err) {
+                console.error('Failed to load report:', err);
+            }
+        }
+
+        // ── Reports Panel HTML (appended to main) ─────────────────────────
+        document.addEventListener('DOMContentLoaded', function() {
+            const main = document.querySelector('main .grid');
+            const reportsHTML = `
+                <!-- Saved Reports Panel (hidden by default) -->
+                <div id="reports-panel" class="hidden col-span-1 lg:col-span-3">
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-semibold text-gray-900">📁 Saved Reports</h2>
+                            <div class="flex items-center space-x-3">
+                                <button onclick="loadSavedReports()" class="text-xs text-blue-600 hover:text-blue-800 transition">🔄 Refresh</button>
+                                <button onclick="toggleReportsPanel()" class="text-sm text-gray-400 hover:text-gray-600">&times;</button>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-4">Reports are automatically saved when analysis completes successfully. Cancelled or failed analyses are not saved.</p>
+                        <div id="reports-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                    </div>
+                </div>
+                <!-- Report Viewer (hidden by default) -->
+                <div id="report-viewer" class="hidden col-span-1 lg:col-span-3">
+                    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                        <div id="report-viewer-content"></div>
+                    </div>
+                </div>
+            `;
+            main.insertAdjacentHTML('beforeend', reportsHTML);
+
+            // Load saved reports count on page load
+            fetch('/reports').then(r => r.json()).then(data => {
+                if (data.reports && data.reports.length > 0) {
+                    const badge = document.getElementById('saved-reports-badge');
+                    if (badge) {
+                        badge.textContent = data.reports.length;
+                        badge.classList.remove('hidden');
+                    }
+                }
+            }).catch(() => {});
+        });
+
+        // Initial render
+        renderAgentGrid();
+    </script>
+</body>
+</html>

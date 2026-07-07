@@ -11,7 +11,7 @@ from tradingagents.llm_clients.model_catalog import get_model_options
 
 console = Console()
 
-TICKER_INPUT_EXAMPLES = "SPY, 0700.HK, BTC-USD"
+TICKER_INPUT_EXAMPLES = "SPY, RELIANCE.NS, TCS.NS, 0700.HK, BTC-USD"
 
 ANALYST_ORDER = [
     ("Market Analyst", AnalystType.MARKET),
@@ -40,20 +40,27 @@ def get_ticker() -> str:
     Uses questionary.text (not typer.prompt, which strips trailing dot-suffixes
     like ``000404.SH`` on some shells) and validates the symbol charset so an
     obvious typo is caught before the run starts.
+
+    The ``TRADINGAGENTS_TICKER`` environment variable can be set to skip the
+    interactive prompt entirely — useful for non-TTY / CI environments.
     """
-    ticker = questionary.text(
-        f"Enter ticker symbol (e.g. {TICKER_INPUT_EXAMPLES}):",
-        validate=lambda x: (
-            is_valid_ticker_input(x)
-            or "Please enter a valid ticker symbol, e.g. AAPL, 000404.SZ, 0700.HK, GC=F."
-        ),
-        style=questionary.Style(
-            [
-                ("text", "fg:green"),
-                ("highlighted", "noinherit"),
-            ]
-        ),
-    ).ask()
+    env_ticker = os.environ.get("TRADINGAGENTS_TICKER")
+    if env_ticker:
+        ticker = env_ticker
+    else:
+        ticker = questionary.text(
+            f"Enter ticker symbol (e.g. {TICKER_INPUT_EXAMPLES}):",
+            validate=lambda x: (
+                is_valid_ticker_input(x)
+                or "Please enter a valid ticker symbol, e.g. AAPL, 000404.SZ, 0700.HK, GC=F."
+            ),
+            style=questionary.Style(
+                [
+                    ("text", "fg:green"),
+                    ("highlighted", "noinherit"),
+                ]
+            ),
+        ).ask()
 
     if ticker is None:
         console.print("\n[red]No ticker symbol provided. Exiting...[/red]")
@@ -100,9 +107,17 @@ def filter_analysts_for_asset_type(
 
 
 def get_analysis_date() -> str:
-    """Prompt the user to enter a date in YYYY-MM-DD format."""
+    """Prompt the user to enter a date in YYYY-MM-DD format.
+
+    The ``TRADINGAGENTS_ANALYSIS_DATE`` environment variable can be set to skip
+    the interactive prompt — useful for non-TTY / CI environments.
+    """
     import re
     from datetime import datetime
+
+    env_date = os.environ.get("TRADINGAGENTS_ANALYSIS_DATE")
+    if env_date:
+        return env_date.strip()
 
     def validate_date(date_str: str) -> bool:
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
@@ -133,11 +148,31 @@ def get_analysis_date() -> str:
 
 
 def select_analysts(asset_type: AssetType = AssetType.STOCK) -> list[AnalystType]:
-    """Select analysts using an interactive checkbox."""
+    """Select analysts using an interactive checkbox.
+
+    The ``TRADINGAGENTS_ANALYSTS`` environment variable can be set to a
+    comma-separated list of analyst keys (e.g. ``market,news,fundamentals``)
+    to skip the interactive prompt — useful for non-TTY / CI environments.
+    """
     available_analysts = filter_analysts_for_asset_type(
         [value for _, value in ANALYST_ORDER],
         asset_type,
     )
+
+    env_analysts = os.environ.get("TRADINGAGENTS_ANALYSTS")
+    if env_analysts:
+        selected_keys = [k.strip() for k in env_analysts.split(",")]
+        # Map short keys to AnalystType
+        key_to_type = {
+            "market": AnalystType.MARKET,
+            "social": AnalystType.SOCIAL,
+            "news": AnalystType.NEWS,
+            "fundamentals": AnalystType.FUNDAMENTALS,
+        }
+        result = [key_to_type[k] for k in selected_keys if k in key_to_type and key_to_type[k] in available_analysts]
+        if result:
+            return result
+
     choices = questionary.checkbox(
         "Select Your [Analysts Team]:",
         choices=[

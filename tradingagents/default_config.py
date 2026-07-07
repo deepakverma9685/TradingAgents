@@ -118,12 +118,20 @@ DEFAULT_CONFIG = _apply_env_overrides({
     "global_news_lookback_days": 7,       # macro news lookback window
     # Search queries used by get_global_news for macro headlines. Extend or
     # replace to broaden geographic / sector coverage.
+    # Includes both US/global and India-specific queries so the news analyst
+    # gets relevant macro context regardless of the target market.
     "global_news_queries": [
         "Federal Reserve interest rates inflation",
         "S&P 500 earnings GDP economic outlook",
         "geopolitical risk trade war sanctions",
         "ECB Bank of England BOJ central bank policy",
         "oil commodities supply chain energy",
+        # India-specific macro queries
+        "RBI repo rate monetary policy India inflation",
+        "Nifty 50 Sensex Indian stock market FII DII flows",
+        "Indian GDP economic growth Union Budget fiscal deficit",
+        "Indian rupee USD INR crude oil impact India",
+        "Indian IT banking pharma sector earnings outlook",
     ],
     # Data vendor configuration
     # Category-level configuration (default for all tools in category).
@@ -160,5 +168,19 @@ DEFAULT_CONFIG = _apply_env_overrides({
         ".SS":  "000001.SS",   # Shanghai (SSE Composite)
         ".SZ":  "399001.SZ",   # Shenzhen (SZSE Component)
         "":     "SPY",         # default for US-listed tickers (no suffix)
+    },
+    # Indian sectoral indices for sector-level benchmarking. Used by the
+    # market analyst to compare stock performance against its sector.
+    "indian_sector_indices": {
+        "NIFTY_BANK":    "^NSEBANK",
+        "NIFTY_IT":      "^CNXIT",
+        "NIFTY_PHARMA":  "^CNXPHARMA",
+        "NIFTY_AUTO":    "^CNXAUTO",
+        "NIFTY_FMCG":    "^CNXFMCG",
+        "NIFTY_METAL":   "^CNXMETAL",
+        "NIFTY_MIDCAP":  "^CNXMID",
+        "NIFTY_SMALLCAP": "^CNXSC",
+        "BSE_MIDCAP":    "^BSESM",
+        "BSE_SMALLCAP":  "^BSESML",
     },
 })

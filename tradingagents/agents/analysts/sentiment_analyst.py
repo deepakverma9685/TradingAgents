@@ -39,8 +39,9 @@ from tradingagents.agents.utils.structured import (
     bind_structured,
     invoke_structured_or_freetext,
 )
-from tradingagents.dataflows.reddit import fetch_reddit_posts
+from tradingagents.dataflows.reddit import INDIAN_SUBREDDITS, fetch_reddit_posts
 from tradingagents.dataflows.stocktwits import fetch_stocktwits_messages
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
 
 
 def _seven_days_back(trade_date: str) -> str:
@@ -66,6 +67,7 @@ def create_sentiment_analyst(llm):
         # Pre-fetch all three sources. Each fetcher degrades gracefully and
         # returns a string (no exceptions surface from here), so the LLM
         # always sees something — either real data or a clear placeholder.
+        is_indian = is_indian_ticker(ticker)
         news_block = get_news.func(ticker, start_date, end_date)
         stocktwits_block = fetch_stocktwits_messages(ticker, limit=30)
         reddit_block = fetch_reddit_posts(ticker)
@@ -77,6 +79,7 @@ def create_sentiment_analyst(llm):
             news_block=news_block,
             stocktwits_block=stocktwits_block,
             reddit_block=reddit_block,
+            is_indian=is_indian,
         )
 
         prompt = ChatPromptTemplate.from_messages(
@@ -126,8 +129,16 @@ def _build_system_message(
     news_block: str,
     stocktwits_block: str,
     reddit_block: str,
+    is_indian: bool = False,
 ) -> str:
     """Assemble the sentiment-analyst system message with structured data blocks."""
+    reddit_description = (
+        "### Reddit posts — r/IndiaInvestments, r/IndianStockMarket, r/IndianStreetBets, r/DalalStreetTalks (past 7 days)\n"
+        "Indian retail investor community. Tracks domestic sentiment, FII/DII discussion, budget impact analysis, and India-specific market narratives."
+        if is_indian else
+        "### Reddit posts — r/wallstreetbets, r/stocks, r/investing (past 7 days)\n"
+        "Community discussion. Engagement signal via upvote score and comment count. Subreddit character matters (r/wallstreetbets is often contrarian/exuberant; r/stocks more measured; r/investing longer-term)."
+    )
     return f"""You are a financial market sentiment analyst. Your task is to produce a comprehensive sentiment report for {ticker} covering the period from {start_date} to {end_date}, drawing on three complementary data sources that have already been collected for you.
 
 ## Data sources (pre-fetched, in this prompt)
@@ -146,8 +157,7 @@ Fast-moving signal. Each message carries a user-labeled sentiment tag (Bullish /
 {stocktwits_block}
 <end_of_stocktwits>
 
-### Reddit posts — r/wallstreetbets, r/stocks, r/investing (past 7 days)
-Community discussion. Engagement signal via upvote score and comment count. Subreddit character matters (r/wallstreetbets is often contrarian/exuberant; r/stocks more measured; r/investing longer-term).
+{reddit_description}
 
 <start_of_reddit>
 {reddit_block}

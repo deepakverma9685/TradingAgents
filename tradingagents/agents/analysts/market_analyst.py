@@ -7,22 +7,21 @@ from tradingagents.agents.utils.agent_utils import (
     get_stock_data,
     get_verified_market_snapshot,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
 
 
-def create_market_analyst(llm):
-
-    def market_analyst_node(state):
-        current_date = state["trade_date"]
-        instrument_context = get_instrument_context_from_state(state)
-
-        tools = [
-            get_stock_data,
-            get_indicators,
-            get_verified_market_snapshot,
-        ]
-
-        system_message = (
-            """You are a trading assistant tasked with analyzing financial markets. Your role is to select the **most relevant indicators** for a given market condition or trading strategy from the following list. The goal is to choose up to **8 indicators** that provide complementary insights without redundancy. Categories and each category's indicators are:
+def _market_analyst_system_message(ticker: str) -> str:
+    """Build the market analyst system message, adding India-specific context when applicable."""
+    india_context = (
+        "\n\nWhen analyzing Indian stocks (tickers ending in .NS or .BO), consider NSE market hours "
+        "(9:15 AM - 3:30 PM IST), Indian market-specific patterns (delivery percentage, FII/DII activity, "
+        "India VIX), and compare against Nifty 50 / sectoral indices for context."
+        if is_indian_ticker(ticker) else ""
+    )
+    return (
+        """You are a trading assistant tasked with analyzing financial markets. Your role is to select the **most relevant indicators** for a given market condition or trading strategy from the following list. The goal is to choose up to **8 indicators** that provide complementary insights without redundancy. Categories and each category's indicators are:"""
+        + india_context
+        + """
 
 Moving Averages:
 - close_50_sma: 50 SMA: A medium-term trend indicator. Usage: Identify trend direction and serve as dynamic support/resistance. Tips: It lags price; combine with faster indicators for timely signals.
@@ -51,9 +50,25 @@ Volume-Based Indicators:
 Before writing the final report, call get_verified_market_snapshot for this ticker and the current date, and treat it as the source of truth for any exact OHLCV, price-level, or indicator-value claim. If another tool's output conflicts with the verified snapshot, flag the discrepancy rather than inventing a reconciled number. Do not claim historical validation, support/resistance bounces, or exact percentage moves unless they are directly supported by tool output with concrete dates and prices.
 
 Write a very detailed and nuanced report of the trends you observe. Provide specific, actionable insights with supporting evidence to help traders make informed decisions."""
-            + """ Make sure to append a Markdown table at the end of the report to organize key points in the report, organized and easy to read."""
-            + get_language_instruction()
-        )
+        + """ Make sure to append a Markdown table at the end of the report to organize key points in the report, organized and easy to read."""
+        + get_language_instruction()
+    )
+
+
+def create_market_analyst(llm):
+
+    def market_analyst_node(state):
+        current_date = state["trade_date"]
+        instrument_context = get_instrument_context_from_state(state)
+
+        tools = [
+            get_stock_data,
+            get_indicators,
+            get_verified_market_snapshot,
+        ]
+
+        ticker = state.get("company_of_interest", "")
+        system_message = _market_analyst_system_message(ticker)
 
         prompt = ChatPromptTemplate.from_messages(
             [

@@ -15,6 +15,19 @@ from tradingagents.agents.utils.structured import (
     bind_structured,
     invoke_structured_or_freetext,
 )
+from tradingagents.dataflows.symbol_utils import is_indian_ticker
+
+
+def _india_trader_context(ticker: str) -> str:
+    """Return India-specific trading context when the ticker is Indian."""
+    if not is_indian_ticker(ticker):
+        return ""
+    return (
+        " For Indian stocks, consider: NSE market hours (9:15 AM - 3:30 PM IST), "
+        "delivery percentage as a conviction signal, FII/DII activity, India VIX for market fear gauge, "
+        "and Indian settlement cycle (T+1). Position sizing should account for Indian intraday volatility "
+        "and typical sector rotation patterns."
+    )
 
 
 def create_trader(llm):
@@ -22,8 +35,10 @@ def create_trader(llm):
 
     def trader_node(state, name):
         company_name = state["company_of_interest"]
+        ticker = state["company_of_interest"]
         instrument_context = get_instrument_context_from_state(state)
         investment_plan = state["investment_plan"]
+        india_context = _india_trader_context(ticker)
 
         messages = [
             {
@@ -32,6 +47,7 @@ def create_trader(llm):
                     "You are a trading agent analyzing market data to make investment decisions. "
                     "Based on your analysis, provide a specific recommendation to buy, sell, or hold. "
                     "Anchor your reasoning in the analysts' reports and the research plan."
+                    + india_context
                     + get_language_instruction()
                 ),
             },

@@ -19,7 +19,7 @@ import json
 import logging
 from urllib.request import Request, urlopen
 
-from .symbol_utils import crypto_base
+from .symbol_utils import crypto_base, is_indian_ticker, strip_exchange_suffix
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +28,19 @@ _UA = "tradingagents/0.2 (+https://github.com/TauricResearch/TradingAgents)"
 
 
 def _stocktwits_symbol(ticker: str) -> str:
-    """Map a crypto pair to StockTwits' ``<BASE>.X`` convention.
+    """Map a ticker to StockTwits' symbol convention.
 
     StockTwits lists crypto as ``BTC.X`` (Yahoo's ``BTC-USD`` form 404s), so any
-    crypto symbol resolves to its base plus ``.X``; other symbols pass through
-    upper-cased.
+    crypto symbol resolves to its base plus ``.X``. Indian stocks (``.NS``/``.BO``)
+    have their exchange suffix stripped since StockTwits uses bare tickers
+    (``$RELIANCE`` not ``$RELIANCE.NS``). Other symbols pass through upper-cased.
     """
     base = crypto_base(ticker)
-    return f"{base}.X" if base else ticker.strip().upper()
+    if base:
+        return f"{base}.X"
+    if is_indian_ticker(ticker):
+        return strip_exchange_suffix(ticker).upper()
+    return ticker.strip().upper()
 
 
 def fetch_stocktwits_messages(ticker: str, limit: int = 30, timeout: float = 10.0) -> str:
